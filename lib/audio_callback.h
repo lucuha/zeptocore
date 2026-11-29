@@ -251,11 +251,7 @@ static void __not_in_flash_func(zeptocore_render_audio)() {
 #ifdef INCLUDE_SINEBASS
     if (fil_is_open) {
       // apply bass
-      for (uint16_t i = 0; i < buffer->max_sample_count; i++) {
-        int32_t v = WaveBass_next(wavebass);
-        samples[i * 2 + 0] += v;
-        samples[i * 2 + 1] += v;
-      }
+      WaveBass_add_block(wavebass, samples, buffer->max_sample_count);
     }
 #endif
 
@@ -931,11 +927,7 @@ AUDIO_SOURCE_RENDERED:
 
 #ifdef INCLUDE_SINEBASS
   // apply bass
-  for (uint16_t i = 0; i < buffer->max_sample_count; i++) {
-    int32_t v = WaveBass_next(wavebass);
-    samples[i * 2 + 0] += v;
-    samples[i * 2 + 1] += v;
-  }
+  WaveBass_add_block(wavebass, samples, buffer->max_sample_count);
 #endif
 
 #ifndef INCLUDE_ECTOCORE
@@ -1380,12 +1372,7 @@ void __not_in_flash_func(i2s_callback_func)() {
   quiescent=owns_media&&playback_stopped&&audio_callback_in_mute&&
       !sf->fx_active[FX_EXPAND]&&delay&&!delay->on;
 #ifdef INCLUDE_SINEBASS
-  if(quiescent&&wavebass) {
-    quiescent=wavebass->change_count>=2000;
-    for(unsigned voice=0;voice<WAVETABLEBASS_MAX&&quiescent;++voice)
-      for(unsigned osc=0;osc<WAVETABLESYN_MAX;++osc)
-        if(wavebass->osc[voice]->active[osc])quiescent=false;
-  }
+  if(quiescent&&wavebass)quiescent=WaveBass_idle(wavebass);
 #endif
   audio_media_end(quiescent);
 }

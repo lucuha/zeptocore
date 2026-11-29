@@ -15,3 +15,12 @@ with tempfile.TemporaryDirectory() as directory:
                         "-Ilib", "test/dsp_loops/test_loops.c", "-lm",
                         "-o", binary], cwd=root, check=True)
         subprocess.run([binary], check=True)
+        # Cortex-M0+ effect optimizations against frozen per-sample forms.
+        for define in ["-DFX_ONLY", "-DREVERB_MONO", "-DREVERB_STEREO"]:
+            subprocess.run(["cc", "-std=c11", optimization, "-g", "-fwrapv",
+                            "-ffp-contract=off",
+                            "-fsanitize=address,undefined", define,
+                            "-Ilib", "-Itest/dsp_loops",
+                            "test/dsp_loops/test_fx.c", "-lm", "-o", binary],
+                           cwd=root, check=True)
+            subprocess.run([binary], check=True)

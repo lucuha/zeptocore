@@ -92,8 +92,9 @@ static inline int32_t add_and_softclip(int64_t a, int64_t b) {
   return softclip(a + b);
 }
 
-void Delay_process(Delay *tapeDelay, int32_t *samples, unsigned int nr_samples,
-                   uint8_t channel) {
+void __not_in_flash_func(Delay_process)(Delay *tapeDelay, int32_t *samples,
+                                        unsigned int nr_samples,
+                                        uint8_t channel) {
   if (tapeDelay == NULL || !tapeDelay->on) {
     return;
   }

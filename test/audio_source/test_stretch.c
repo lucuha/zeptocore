@@ -269,7 +269,30 @@ static void trigger_reset(void) {
   consume_phase();
   assert(phases[0] == phase_new && !realtime_stretch_is_active());
 }
+// The 32-bit interpolation must equal the original 64-bit product exactly.
+static void interpolation(void) {
+  int16_t src[4];
+  const int16_t edges[] = {INT16_MIN, INT16_MIN + 1, -1, 0, 1, INT16_MAX - 1,
+                           INT16_MAX};
+  const uint32_t fracs[] = {0, 1, 0xffff, 0x10000, 0x10001, 0x80000000u,
+                            0xfffeffffu, 0xffff0000u, 0xffffffffu};
+  uint32_t state = 0x2468ace1u;
+  for (unsigned i = 0; i < 2000000; ++i) {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+    int16_t x = (int16_t)state, y = (int16_t)(state >> 16);
+    uint32_t frac = state * 2654435761u;
+    if (i < 7 * 7 * 9) {
+      x = edges[i % 7]; y = edges[(i / 7) % 7]; frac = fracs[i / 49];
+    }
+    src[0] = x; src[1] = 0; src[2] = y; src[3] = 0;
+    int32_t diff = (int32_t)y - x;
+    int16_t want = (int16_t)(x + (int32_t)(((int64_t)diff * frac) >> 32u));
+    assert(realtime_stretch_interpolated_frame(src, 0, 0, 2, frac) == want);
+  }
+}
+
 int main(void) {
+  interpolation();
   controls();
   progression();
   boundaries();

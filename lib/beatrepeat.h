@@ -62,8 +62,8 @@ BeatRepeat *BeatRepeat_malloc() {
   return self;
 }
 
-void BeatRepeat_process(BeatRepeat *self, int16_t *samples,
-                        int16_t num_samples) {
+void __not_in_flash_func(BeatRepeat_process)(BeatRepeat *self, int16_t *samples,
+                                             int16_t num_samples) {
   for (int ii = 0; ii < num_samples; ii++) {
     int16_t sample = samples[ii];
     // do beat repeat

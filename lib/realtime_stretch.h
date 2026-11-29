@@ -2,6 +2,9 @@
 #ifndef LIB_REALTIME_STRETCH
 #define LIB_REALTIME_STRETCH 1
 #include <stdint.h>
+#ifndef __not_in_flash_func
+#define __not_in_flash_func(name) name
+#endif
 
 #define REALTIME_STRETCH_Q8_ONE 256u
 #define REALTIME_STRETCH_Q8_BYPASS ((11u * REALTIME_STRETCH_Q8_ONE + 5u) / 10u)
@@ -251,7 +254,16 @@ static int16_t realtime_stretch_interpolated_frame(const int16_t* src,
                                                    uint32_t frac) {
   int32_t a = src[frame * channels + channel],
           diff = src[(frame + 1) * channels + channel] - a;
-  return (int16_t)(a + (int32_t)(((int64_t)diff * frac) >> 32u));
+  // Exact (int32_t)(((int64_t)diff * frac) >> 32) using 32-bit multiplies.
+  // |diff| <= 65535, so both 16-bit partial products and their sum fit.
+  uint32_t m = diff < 0 ? 0u - (uint32_t)diff : (uint32_t)diff;
+  uint32_t low = m * (frac & 0xffffu);
+  uint32_t mid = m * (frac >> 16u) + (low >> 16u);
+  int32_t product = (int32_t)(mid >> 16u);
+  // floor(-x) is -ceil(x): round away when the low 32 product bits are set.
+  if (diff < 0)
+    product = -product - (((mid & 0xffffu) | (low & 0xffffu)) != 0u);
+  return (int16_t)(a + product);
 }
 static void realtime_stretch_advance(uint64_t amount, RealtimeStretchBounds b) {
   uint64_t first = (uint64_t)b.first << 32u, last = (uint64_t)b.last << 32u;
@@ -279,7 +291,7 @@ static void realtime_stretch_advance(uint64_t amount, RealtimeStretchBounds b) {
   } else
     realtime_stretch_phase_q32 -= amount;
 }
-bool realtime_stretch_render(int16_t* values, uint32_t count,
+bool __not_in_flash_func(realtime_stretch_render)(int16_t* values, uint32_t count,
                              uint64_t increment) {
   if (!increment) increment = REALTIME_STRETCH_PHASE_INC_Q32;
   if (increment > (4ull << 32u)) increment = 4ull << 32u;
@@ -335,9 +347,12 @@ bool realtime_stretch_render(int16_t* values, uint32_t count,
           !realtime_stretch_read_frames(frame, to_read,
                                         realtime_stretch_readbuf, bounds))
         return false;
-      for (uint32_t i = 0; i < segment; ++i) {
+      // Accumulate fraction + i * increment rather than multiplying 64-bit
+      // values per output frame.
+      uint64_t local = fraction;
+      for (uint32_t i = 0; i < segment;
+           ++i, local += grain->phase_inc_q32) {
         uint32_t weight = realtime_stretch_grain_window(grain->age + i);
-        uint64_t local = fraction + i * grain->phase_inc_q32;
         for (unsigned c = 0; c < 2; ++c) {
           unsigned output = (rendered + i) * 2 + c;
           int32_t contribution =

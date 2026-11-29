@@ -88,16 +88,21 @@ static void check_filter(void) {
     assert(memcmp(&old, &now, sizeof(old)) == 0);
   }
 }
+// q16_16_multiply now forwards to dsp_multiply_q16; compare both with the
+// original full 64-bit product.
+static int32_t multiply64(int32_t a, int32_t b) {
+  return (int32_t)(((int64_t)a * b) >> 16);
+}
 int main(void) {
   const int32_t edges[] = {INT32_MIN, INT32_MIN+1, -65537, -65536, -1,
                           0, 1, 65535, 65536, INT32_MAX};
   for (unsigned i = 0; i < sizeof edges / sizeof *edges; ++i)
     for (unsigned j = 0; j < sizeof edges / sizeof *edges; ++j)
       assert(dsp_multiply_q16(edges[i], edges[j]) ==
-             q16_16_multiply(edges[i], edges[j]));
+             multiply64(edges[i], edges[j]));
   for (unsigned i = 0; i < 2000000; ++i) {
     int32_t x = (int32_t)random_word(), y = (int32_t)random_word();
-    assert(dsp_multiply_q16(x, y) == q16_16_multiply(x, y));
+    assert(dsp_multiply_q16(x, y) == multiply64(x, y));
   }
   check_delay(); check_filter();
   puts("DSP reference equivalence: 4000 delay blocks, 12000 filter blocks passed");
