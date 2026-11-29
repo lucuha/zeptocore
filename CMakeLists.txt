@@ -118,6 +118,11 @@ target_compile_options(${PROJECT_NAME} PRIVATE
     -O2
 )
 
+# Keep the SDK's single-precision float shims in RAM (about 320 bytes). The
+# audio core calls them per sample (e.g. tape delay smoothing); from RAM they
+# avoid flash veneers and XIP cache misses shared with core 0.
+target_compile_definitions(${PROJECT_NAME} PRIVATE PICO_FLOAT_IN_RAM=1)
+
 include(${CORE_COMPILE_DEFINITIONS})
 if(ZEPTOCORE_VISUALIZER)
     get_target_property(VISUALIZER_DEVICE_DEFINITIONS ${PROJECT_NAME} COMPILE_DEFINITIONS)

@@ -63,10 +63,22 @@ void __not_in_flash_func(Comb_process)(Comb *self, int32_t *samples, uint16_t nu
         if (index_delay < 0) {
           index_delay += COMB_RINGBUFFER_SIZE;
         }
-        int64_t val =
-            (int64_t)samples[ii * 2 + ch] +
-            (int64_t)q16_16_multiply(self->feedback[ch],
-                                     self->ringbuffer[ch][index_delay]);
+        const int32_t feedback = q16_16_multiply(
+            self->feedback[ch], self->ringbuffer[ch][index_delay]);
+        int32_t sum;
+        if (!__builtin_add_overflow(samples[ii * 2 + ch], feedback, &sum)) {
+          // Same fold as the 64-bit path below; neither branch can overflow
+          // int32 once the sum itself fits.
+          if (sum > 32000) {
+            sum = 65535 - sum;
+          } else if (sum < -32000) {
+            sum = -65536 - sum;
+          }
+          self->ringbuffer[ch][self->index] = sum;
+          samples[ii * 2 + ch] = sum / 4;
+          continue;
+        }
+        int64_t val = (int64_t)samples[ii * 2 + ch] + (int64_t)feedback;
         if (val > 32000) {
           // wave fold
           val = 65535 - val;

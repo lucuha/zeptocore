@@ -100,6 +100,49 @@ static inline int32_t FV_Comb_process(FV_Comb *self, int32_t input) {
   return output;
 }
 
+// Block forms of the per-sample comb/allpass steps above. Each filter's state
+// depends only on its own input sequence, so running one filter across a
+// chunk and then the next is exactly equivalent to the per-sample order, while
+// keeping the filter state in registers instead of reloading it per sample.
+static inline void FV_Comb_process_block(FV_Comb *self, const int32_t *input,
+                                         int32_t *output, unsigned int n) {
+  int32_t *const buffer = self->buffer;
+  const int bufsize = self->bufsize;
+  const int32_t feedback = self->feedback;
+  const int32_t damp1 = self->damp1, damp2 = self->damp2;
+  int32_t filterstore = self->filterstore;
+  int bufidx = self->bufidx;
+  for (unsigned int i = 0; i < n; i++) {
+    const int32_t out = buffer[bufidx];
+    filterstore =
+        q16_16_multiply(out, damp2) + q16_16_multiply(filterstore, damp1);
+    buffer[bufidx] = input[i] + q16_16_multiply(filterstore, feedback);
+    if (++bufidx >= bufsize) bufidx = 0;
+    output[i] += out;
+  }
+  self->filterstore = filterstore;
+  self->bufidx = bufidx;
+}
+
+static inline void FV_AllPass_process_block(FV_AllPass *self, int32_t *samples,
+                                            unsigned int n) {
+  int32_t *const buffer = self->buffer;
+  const int bufsize = self->bufsize;
+  const int32_t feedback = self->feedback;
+  int bufidx = self->bufidx;
+  for (unsigned int i = 0; i < n; i++) {
+    const int32_t input = samples[i];
+    const int32_t bufout = buffer[bufidx];
+    buffer[bufidx] = input + q16_16_multiply(bufout, feedback);
+    if (++bufidx >= bufsize) bufidx = 0;
+    samples[i] = -input + bufout;
+  }
+  self->bufidx = bufidx;
+}
+
+// Chunk length for FV_Reverb_process scratch arrays (kept small: core 1 stack).
+#define FV_CHUNK 32
+
 // tuning
 #define FV_NUMCOMBS_MAX 8
 #define FV_NUMALLPASSES_MAX 4
@@ -244,27 +287,34 @@ void FV_Reverb_free(FV_Reverb *self) {
   free(self);
 }
 
-void FV_Reverb_process(FV_Reverb *self, int32_t *buf, unsigned int nr_samples) {
-  int32_t outL, inputL;
-  for (int i = 0; i < nr_samples; i++) {
-    outL = 0;
-    // convert int32_t to float
-    inputL = q16_16_multiply(buf[2 * i + 0], self->gain);
+void __not_in_flash_func(FV_Reverb_process)(FV_Reverb *self, int32_t *buf,
+                                            unsigned int nr_samples) {
+  int32_t inputL[FV_CHUNK], outL[FV_CHUNK];
+  const int32_t gain = self->gain, dry = self->dry, wet = self->wet;
+  for (unsigned int base = 0; base < nr_samples; base += FV_CHUNK) {
+    const unsigned int n =
+        nr_samples - base < FV_CHUNK ? nr_samples - base : FV_CHUNK;
+    int32_t *const frame = buf + 2 * base;
+    for (unsigned int i = 0; i < n; i++) {
+      inputL[i] = q16_16_multiply(frame[2 * i + 0], gain);
+      outL[i] = 0;
+    }
 
-    // accumluate comb filters in parallel
+    // accumulate comb filters in parallel
     for (int j = 0; j < self->num_combs; j++) {
-      outL += FV_Comb_process(self->combL[j], inputL);
+      FV_Comb_process_block(self->combL[j], inputL, outL, n);
     }
 
     // feed through allpasses in series
     for (int j = 0; j < self->num_allpasses; j++) {
-      outL = FV_AllPass_process(self->allpassL[j], outL);
+      FV_AllPass_process_block(self->allpassL[j], outL, n);
     }
 
     // calculate output mixing with anything already there
-    buf[2 * i + 0] = q16_16_multiply(buf[2 * i + 0], self->dry) +
-                     q16_16_multiply(outL, self->wet);
-    buf[2 * i + 1] = q16_16_multiply(buf[2 * i + 1], self->dry) +
-                     q16_16_multiply(outL, self->wet);
+    for (unsigned int i = 0; i < n; i++) {
+      const int32_t wet_out = q16_16_multiply(outL[i], wet);
+      frame[2 * i + 0] = q16_16_multiply(frame[2 * i + 0], dry) + wet_out;
+      frame[2 * i + 1] = q16_16_multiply(frame[2 * i + 1], dry) + wet_out;
+    }
   }
 }

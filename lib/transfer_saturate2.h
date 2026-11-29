@@ -748,7 +748,7 @@ const int16_t transfer_doublesine_raw[] = {
     24575, 24575, 24575, 24575, 24575, 24575, 24575, 24575,
 };
 
-int16_t transfer_doublesine(int32_t v) {
+int16_t __not_in_flash_func(transfer_doublesine)(int32_t v) {
   v = (v + 32768);
   if (v < 8192) {
     return transfer_doublesine_raw[v];

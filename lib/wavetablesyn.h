@@ -49,7 +49,7 @@ void WaveSyn_new(WaveSyn *self, uint8_t wave, uint8_t quiet, uint8_t attack,
   }
 }
 
-int32_t WaveSyn_next(WaveSyn *self) {
+int32_t __not_in_flash_func(WaveSyn_next)(WaveSyn *self) {
   int64_t val = 0;
   for (uint8_t i = 0; i < WAVETABLESYN_MAX; i++) {
     if (self->active[i]) {

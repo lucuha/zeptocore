@@ -58,7 +58,7 @@ WaveOsc *WaveOsc_malloc(uint8_t wave, uint8_t quiet, uint8_t attack,
 
 void WaveOsc_free(WaveOsc *self) { free(self); }
 
-int32_t WaveOsc_next(WaveOsc *self) {
+int32_t __not_in_flash_func(WaveOsc_next)(WaveOsc *self) {
   if (self->finished) {
     return 0;
   }
@@ -80,7 +80,10 @@ int32_t WaveOsc_next(WaveOsc *self) {
         val = q16_16_multiply(val, xfade);
       } else {
         int32_t xfade = crossfade3_exp_out[self->fade_pos[i]];
-        if (self->fade_posi[i] > 0 && self->fade_pos[i] < CROSSFADE3_LIMIT) {
+        // Interpolate only while a next table entry exists (as in the attack
+        // branch); reading index CROSSFADE3_LIMIT ran past the table.
+        if (self->fade_posi[i] > 0 &&
+            self->fade_pos[i] < CROSSFADE3_LIMIT - 1) {
           xfade += (((crossfade3_exp_out[self->fade_pos[i] + 1] - xfade) *
                      self->fade_posi[i]) /
                     self->fade_len[i]);
@@ -95,7 +98,6 @@ int32_t WaveOsc_next(WaveOsc *self) {
       if (self->fade_pos[i] >= CROSSFADE3_LIMIT) {
         self->fade_on[i] = false;
         if (i == 1) {
-          fprintf(stderr, "finished %d\n", self->phase);
           self->finished = true;
         }
       }

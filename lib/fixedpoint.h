@@ -2,6 +2,7 @@
 
 #ifndef FIXEDPOINT_LIB
 #define FIXEDPOINT_LIB 1
+#include "dsp_multiply.h"
 /* Defines the number of bits used in the Q16.16 fixed-point format. */
 #define Q16_16_Q_BITS 16
 
@@ -70,9 +71,12 @@ int32_t q16_16_int32_to_fp(int32_t value) {
   return (int32_t)value << Q16_16_Q_BITS;
 }
 
-/* Multiplies two Q16.16 fixed-point values. */
-int32_t __not_in_flash_func(q16_16_multiply)(int32_t a, int32_t b) {
-  return (int32_t)((((int64_t)a) * b) >> Q16_16_Q_BITS);
+/* Multiplies two Q16.16 fixed-point values. The result is exactly the low 32
+   bits of ((int64_t)a * b) >> 16, but uses three 32-bit multiplies inline
+   instead of a call to the Cortex-M0+ 64-bit multiply helper. */
+static inline __attribute__((always_inline)) int32_t q16_16_multiply(
+    int32_t a, int32_t b) {
+  return dsp_multiply_q16(a, b);
 }
 
 int32_t q16_16_divide(int32_t a, int32_t b) {
