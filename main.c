@@ -877,6 +877,10 @@ int main() {
   // Start the playback timer after the persistent state has been allocated.
   // initialize random library
   random_initialize();
+#ifdef INCLUDE_EZEPTOCORE
+  // Vary the audio core's digital-mode noise between boots (never zero).
+  audio_noise_state = pcg32_random_r(&rng) | 1u;
+#endif
 
   // initialize message sync
 

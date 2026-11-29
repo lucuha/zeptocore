@@ -263,10 +263,10 @@ lib/resonantfilter_data.h: .venv
 
 lib/cuedsounds.h: lib/cuedsounds_zeptocore.h lib/cuedsounds_ectocore.h
 
-lib/cuedsounds_zeptocore.h:
+lib/cuedsounds_zeptocore.h: dev/audio2flash/main.go
 	cd dev/audio2flash && go build -v && ./audio2flash -name cuedsounds -in cuedsounds-zeptocore -out ../../lib/cuedsounds_zeptocore.h
 
-lib/cuedsounds_ectocore.h:
+lib/cuedsounds_ectocore.h: dev/audio2flash/main.go
 	cd dev/audio2flash && go build -v && ./audio2flash -name cuedsounds -in cuedsounds-ectocore -out ../../lib/cuedsounds_ectocore.h
 
 pico-extras:
