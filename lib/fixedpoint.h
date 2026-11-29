@@ -3,6 +3,10 @@
 #ifndef FIXEDPOINT_LIB
 #define FIXEDPOINT_LIB 1
 #include "dsp_multiply.h"
+// Host builds (tests, desktop) place everything in ordinary memory.
+#ifndef __not_in_flash_func
+#define __not_in_flash_func(name) name
+#endif
 /* Defines the number of bits used in the Q16.16 fixed-point format. */
 #define Q16_16_Q_BITS 16
 

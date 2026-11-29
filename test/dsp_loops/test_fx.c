@@ -129,10 +129,29 @@ static void same_state(const FV_Reverb *x, const FV_Reverb *y) {
     }
   }
 }
-static void check_reverb(void) {
+static void check_reverb(bool full) {
   FV_Reverb *old = FV_Reverb_malloc(FV_INITIALROOM, FV_INITIALDAMP,
                                     FV_INITIALWET, FV_INITIALDRY);
   assert(old && old->num_combs > 0);
+#ifdef REVERB_STEREO
+  // The stereo default is a single comb/allpass; also cover a full chain.
+  if (full) {
+    for (int j = old->num_combs; j < 4; ++j) {
+      old->combL[j] = FV_Comb_malloc(combtunings[j], old->roomsize, old->damp);
+      old->combR[j] = FV_Comb_malloc(combtunings[j] + FV_STEREOSPREAD,
+                                     old->roomsize, old->damp);
+    }
+    for (int j = old->num_allpasses; j < 3; ++j) {
+      old->allpassL[j] = FV_AllPass_malloc(allpasstunings[j], old->damp);
+      old->allpassR[j] =
+          FV_AllPass_malloc(allpasstunings[j] + FV_STEREOSPREAD, old->damp);
+    }
+    old->num_combs = 4;
+    old->num_allpasses = 3;
+  }
+#else
+  (void)full;
+#endif
   FV_Reverb *now = clone(old);
   const unsigned sizes[] = {0, 1, 31, 32, 33, 64, 128, 256, 441, 600};
   for (unsigned block = 0; block < 3000; ++block) {
@@ -155,8 +174,9 @@ static void check_reverb(void) {
 }
 int main(void) {
   check_multiply();
-  check_reverb();
-  printf("%s reverb equivalence: 3000 blocks passed\n",
+  check_reverb(false);
+  check_reverb(true);
+  printf("%s reverb equivalence: 2 x 3000 blocks passed\n",
          REVERB_CHANNELS == 2 ? "stereo" : "mono");
 }
 #else
