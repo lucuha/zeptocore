@@ -38,6 +38,19 @@ static int32_t bass_lp[2] = {0, 0};
 #define MICRO_DELAY_MAX 64  // ~1.45 ms @ 44.1kHz
 
 static int32_t tremble_val[2] = {Q16_16_1, Q16_16_1};
+
+// Noise for the digital modes. newlib rand() is a 64-bit LCG called through a
+// flash veneer and shares its state with core 0 (e.g. dazzle.h); this
+// xorshift32 is inline, 32-bit only and owned by the audio core.
+static uint32_t audio_noise_state = 0x9e3779b9u;
+static inline uint32_t audio_noise_bits(unsigned bits) {
+  uint32_t x = audio_noise_state;
+  x ^= x << 13;
+  x ^= x >> 17;
+  x ^= x << 5;
+  audio_noise_state = x;
+  return x >> (32u - bits);
+}
 static int32_t tremble_vel[2] = {0, 0};
 
 #endif
@@ -957,8 +970,12 @@ AUDIO_SOURCE_RENDERED:
   if (mode_amiga_index > 5) {
     int32_t held[2] = {0, 0};
     uint8_t hold_len = mode_amiga_index - 5;
+    // hold_countdown == i % hold_len, without a divide per sample.
+    uint8_t hold_countdown = 0;
     for (uint16_t i = 0; i < buffer->max_sample_count; i++) {
-      if ((i % hold_len) == 0) {
+      const bool hold_new = hold_countdown == 0;
+      if (++hold_countdown == hold_len) hold_countdown = 0;
+      if (hold_new) {
         // compute new filtered value
         for (uint8_t j = 0; j < 2; j++) {
           // convert 32-bit to 8-bit (Amiga-style)
@@ -1020,7 +1037,7 @@ AUDIO_SOURCE_RENDERED:
         /* -------- chaotic integrator -------- */
 
         // random force
-        int32_t noise = ((rand() & 0xFF) - 128) << 9;
+        int32_t noise = ((int32_t)audio_noise_bits(8) - 128) << 9;
 
         tremble_vel[ch] += q16_16_multiply(noise, chaos_gain);
         tremble_vel[ch] -= tremble_vel[ch] >> chaos_speed;
@@ -1058,6 +1075,12 @@ AUDIO_SOURCE_RENDERED:
     if (smear_period < 256)
       smear_period = 256;
 
+    // delay + mix derive from smear_amt, which changes at most once per
+    // smear_period samples; recompute them only then instead of dividing
+    // per sample.
+    uint8_t delay_len = 1 + (smear_amt * 31) / 100;
+    int32_t wet = (smear_amt << 16) / 120;
+    int32_t dry = (1 << 16) - wet;
     for (uint16_t i = 0; i < buffer->max_sample_count; i++) {
       smear_acc++;
       if (smear_acc >= smear_period) {
@@ -1071,14 +1094,12 @@ AUDIO_SOURCE_RENDERED:
           smear_amt = 1;
           smear_dir = 1;
         }
+        delay_len = 1 + (smear_amt * 31) / 100;
+        wet = (smear_amt << 16) / 120;
+        dry = (1 << 16) - wet;
       }
 
       smear_pos = (smear_pos + 1) & 31;
-
-      // derive delay + mix from oscillating amount
-      uint8_t delay_len = 1 + (smear_amt * 31) / 100;
-      int32_t wet = (smear_amt << 16) / 120;
-      int32_t dry = (1 << 16) - wet;
 
       for (uint8_t j = 0; j < 2; j++) {
         int32_t in = samples[i * 2 + j];
@@ -1110,7 +1131,7 @@ AUDIO_SOURCE_RENDERED:
         int32_t x = samples[i * 2 + j];
 
         // random clock slip
-        uint8_t r = rand() & 31;  // 0..31
+        uint8_t r = audio_noise_bits(5);  // 0..31
 
         if (r < jitter_prob) {
           // slip backward

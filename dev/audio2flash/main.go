@@ -78,8 +78,12 @@ func run() (err error) {
 	var sb strings.Builder
 	sb.WriteString("#include <pico/platform.h>\n\n")
 	// create the fixed point function
-	sb.WriteString(`inline int32_t q16_16_multiply_cue(int32_t a, int32_t b) {
-  return (int32_t)((((int64_t)a) * b) >> 16);
+	// Exactly (int32_t)(((int64_t)a * b) >> 16), using three 32-bit
+	// multiplies instead of the Cortex-M0+ 64-bit multiply helper.
+	sb.WriteString(`static inline int32_t q16_16_multiply_cue(int32_t a, int32_t b) {
+  const uint32_t al = (uint16_t)a, bl = (uint16_t)b;
+  return (int32_t)((uint32_t)(a >> 16) * (uint32_t)b +
+                   al * (uint32_t)(b >> 16) + ((al * bl) >> 16));
 }
 `)
 	sb.WriteString(fmt.Sprintf("#define %s_FILES %d\n", codeName, len(files)))
@@ -129,7 +133,7 @@ func run() (err error) {
 	sb.WriteString(fmt.Sprintf("uint32_t %s_stop_index = 0;\n", codeNameLower))
 	sb.WriteString(fmt.Sprintf("uint8_t %s_volume = 100;\n", codeNameLower))
 	sb.WriteString(fmt.Sprintf("bool %s_played = false;\n", codeNameLower))
-	sb.WriteString(fmt.Sprintf("bool %s_audio_update(int32_t* samples, uint16_t num_samples, uint vol_main) {\n", codeNameLower))
+	sb.WriteString(fmt.Sprintf("bool __not_in_flash_func(%s_audio_update)(int32_t* samples, uint16_t num_samples, uint vol_main) {\n", codeNameLower))
 	sb.WriteString(fmt.Sprintf("  if (!%s_is_playing && %s_do_play<0) {\n", codeNameLower, codeNameLower))
 	sb.WriteString(fmt.Sprintf("return %s_played;\n", codeNameLower))
 	sb.WriteString(fmt.Sprintf("  }\n"))
