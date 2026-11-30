@@ -1,9 +1,10 @@
 // Copyright 2026 Zack Scholl, GPLv3.0
 // Numeric tempo entry: hold A, then B, and type the BPM on the pads.
 //
-// Pads 1-9 enter digits 1-9 and pad 10 enters 0. The third digit commits the
-// tempo immediately; releasing A or B commits a shorter entry (e.g. "95").
-// Pad 16 clears the entry. Values outside 30-300 BPM are discarded.
+// Pads 1-9 enter digits 1-9 and pad 10 enters 0. A tempo is always three
+// digits (tempos below 100 start with 0, e.g. "095") and is set the moment
+// the third digit is pressed. Releasing A or B before then discards the
+// entry, as does pad 16. Values outside 30-300 BPM are discarded.
 #ifndef LIB_TEMPO_ENTRY_H
 #define LIB_TEMPO_ENTRY_H 1
 #include <stdbool.h>
@@ -66,13 +67,13 @@ static inline TempoEntryResult tempo_entry_press(TempoEntry *entry,
   return TEMPO_ENTRY_TYPED;
 }
 
-// Call when A or B is released. A pending one- or two-digit entry is
-// committed if it is in range; an empty entry does nothing.
-static inline TempoEntryResult tempo_entry_release(TempoEntry *entry,
-                                                   uint16_t *bpm) {
+// Call when A or B is released. An unfinished entry is discarded, so a
+// tempo only ever changes on the third digit; an empty entry does nothing.
+static inline TempoEntryResult tempo_entry_release(TempoEntry *entry) {
   if (entry->digits == 0) {
     return TEMPO_ENTRY_IGNORED;
   }
-  return tempo_entry_finish(entry, bpm);
+  tempo_entry_reset(entry);
+  return TEMPO_ENTRY_CLEARED;
 }
 #endif

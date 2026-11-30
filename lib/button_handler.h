@@ -815,8 +815,8 @@ bool button_handler(ButtonMatrix *bm) {
     key_did_go_off[bm->off[i]] = true;
     button_key_off_any(bm->off[i]);
     if (bm->off[i] == KEY_A || bm->off[i] == KEY_B) {
-      // Releasing either modifier finishes a short tempo entry.
-      tempo_entry_apply(tempo_entry_release(&tempo_entry, &tempo_entry_bpm));
+      // Releasing either modifier discards an unfinished tempo entry.
+      tempo_entry_apply(tempo_entry_release(&tempo_entry));
       tempo_entry_mode_saved = false;
     }
     if (bm->off[i] == KEY_A || bm->off[i] == KEY_D) {

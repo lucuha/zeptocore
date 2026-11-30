@@ -1,5 +1,5 @@
-// Numeric tempo entry: digits, commit on the third digit or on release,
-// clear, ignored pads and range checks.
+// Numeric tempo entry: commit only on the third digit, discard on release
+// or clear, ignored pads and range checks.
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -35,23 +35,26 @@ int main(void) {
       assert(r == TEMPO_ENTRY_INVALID && bpm == 0);
     }
     assert(e.digits == 0 && e.value == 0 && e.text[0] == 0);
-    // A completed entry leaves nothing to commit on release.
-    assert(tempo_entry_release(&e, &bpm) == TEMPO_ENTRY_IGNORED);
+    // A completed entry leaves nothing to discard on release.
+    assert(tempo_entry_release(&e) == TEMPO_ENTRY_IGNORED);
   }
 
-  // Release commits one- and two-digit entries only when in range.
+  // Releasing before the third digit never sets a tempo, even when the
+  // partial value would be in range (e.g. "30" while typing 300).
   for (unsigned v = 0; v < 100; ++v) {
     char text[3];
     snprintf(text, sizeof text, "%u", v);
     bpm = 0;
     assert(type(&e, text, &bpm) == TEMPO_ENTRY_TYPED);
-    TempoEntryResult r = tempo_entry_release(&e, &bpm);
-    if (v >= 30) assert(r == TEMPO_ENTRY_COMMIT && bpm == v);
-    else assert(r == TEMPO_ENTRY_INVALID && bpm == 0);
-    assert(e.digits == 0);
+    assert(tempo_entry_release(&e) == TEMPO_ENTRY_CLEARED && bpm == 0);
+    assert(e.digits == 0 && e.value == 0 && e.text[0] == 0);
   }
-  // Leading zeros: "095" is 95.
+  // Two-digit tempos are typed with a leading zero: "095" is 95.
   assert(type(&e, "095", &bpm) == TEMPO_ENTRY_COMMIT && bpm == 95);
+  // After a discarded entry, the next three digits start fresh.
+  assert(type(&e, "30", &bpm) == TEMPO_ENTRY_TYPED);
+  assert(tempo_entry_release(&e) == TEMPO_ENTRY_CLEARED);
+  assert(type(&e, "128", &bpm) == TEMPO_ENTRY_COMMIT && bpm == 128);
 
   // Pad 16 clears; pads 11-15 are ignored and do not change the entry.
   bpm = 0;
@@ -60,9 +63,9 @@ int main(void) {
     assert(tempo_entry_press(&e, p, &bpm) == TEMPO_ENTRY_IGNORED);
   assert(e.digits == 2 && e.value == 12 && strcmp(e.text, "12") == 0);
   assert(tempo_entry_press(&e, 15, &bpm) == TEMPO_ENTRY_CLEARED);
-  assert(e.digits == 0 && tempo_entry_release(&e, &bpm) == TEMPO_ENTRY_IGNORED);
+  assert(e.digits == 0 && tempo_entry_release(&e) == TEMPO_ENTRY_IGNORED);
   assert(type(&e, "128", &bpm) == TEMPO_ENTRY_COMMIT && bpm == 128);
   assert(bpm == 128);
 
-  puts("tempo entry: 3-digit commit, release commit, clear, ignored pads and range passed");
+  puts("tempo entry: 3-digit commit, release discard, clear, ignored pads and range passed");
 }
