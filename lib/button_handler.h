@@ -279,6 +279,32 @@ void button_key_on_single(uint8_t key) {
   }
 }
 
+TempoEntry tempo_entry;
+uint16_t tempo_entry_bpm = 0;
+// Pad mode before A+B selected jump mode; restored once a digit is typed.
+uint8_t tempo_entry_mode_before = MODE_JUMP;
+bool tempo_entry_mode_saved = false;
+
+// Show typed digits, apply a committed tempo, or show the unchanged tempo.
+void tempo_entry_apply(TempoEntryResult result) {
+  switch (result) {
+    case TEMPO_ENTRY_TYPED:
+      DebounceDigits_setText(debouncer_digits, tempo_entry.text,
+                             led_text_time);
+      break;
+    case TEMPO_ENTRY_COMMIT:
+      sf->bpm_tempo = tempo_entry_bpm;
+      DebounceDigits_set(debouncer_digits, sf->bpm_tempo, led_text_time);
+      break;
+    case TEMPO_ENTRY_CLEARED:
+    case TEMPO_ENTRY_INVALID:
+      DebounceDigits_set(debouncer_digits, sf->bpm_tempo, led_text_time);
+      break;
+    case TEMPO_ENTRY_IGNORED:
+      break;
+  }
+}
+
 bool cued_sound_selector = false;
 int8_t cued_sound_last_selected = 1;
 void button_key_on_double(uint8_t key1, uint8_t key2) {
@@ -294,10 +320,18 @@ void button_key_on_double(uint8_t key1, uint8_t key2) {
       }
     }
     if (key_a_on < key_b_on) {
-      uint8_t tempos[16] = {60,  70,  80,  90,  100, 110, 120, 130,
-                            140, 150, 160, 170, 180, 190, 200, 210};
-      sf->bpm_tempo = tempos[key2 - 4];
-      DebounceDigits_set(debouncer_digits, sf->bpm_tempo, led_text_time);
+      // A, then B, held: type the tempo on the pads (see tempo_entry.h).
+      if (key2 > 3) {
+        TempoEntryResult result =
+            tempo_entry_press(&tempo_entry, key2 - 4, &tempo_entry_bpm);
+        if (result != TEMPO_ENTRY_IGNORED && tempo_entry_mode_saved) {
+          // Typing a tempo is not a request for jump mode: undo the mode
+          // switch made when B was pressed while holding A.
+          mode_buttons16 = tempo_entry_mode_before;
+          tempo_entry_mode_saved = false;
+        }
+        tempo_entry_apply(result);
+      }
       return;
     }
   } else if (key_on_buttons[KEY_A] && key_on_buttons[KEY_D]) {
@@ -330,6 +364,8 @@ void button_key_on_double(uint8_t key1, uint8_t key2) {
   if (key1 == KEY_A) {
     if (key2 == KEY_B) {
       // S+A
+      tempo_entry_mode_before = mode_buttons16;
+      tempo_entry_mode_saved = true;
       mode_buttons16 = MODE_JUMP;
       uint16_t val = TapTempo_tap(taptempo);
       if (val > 0) {
@@ -778,6 +814,11 @@ bool button_handler(ButtonMatrix *bm) {
     key_on_buttons[bm->off[i]] = 0;
     key_did_go_off[bm->off[i]] = true;
     button_key_off_any(bm->off[i]);
+    if (bm->off[i] == KEY_A || bm->off[i] == KEY_B) {
+      // Releasing either modifier finishes a short tempo entry.
+      tempo_entry_apply(tempo_entry_release(&tempo_entry, &tempo_entry_bpm));
+      tempo_entry_mode_saved = false;
+    }
     if (bm->off[i] == KEY_A || bm->off[i] == KEY_D) {
       cued_sound_selector = false;
     }
