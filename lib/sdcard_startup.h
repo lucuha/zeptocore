@@ -9,6 +9,7 @@
 #ifdef INCLUDE_ZEPTOCORE
 #include "midi_receive.h"
 #include "midi_channel_settings.h"
+#include "dj_filter_settings.h"
 void printStringWithDelay2(char *str) {
   int len = strlen(str);
   for (int i = 0; i < len; i++) {
@@ -115,6 +116,8 @@ void load_settings(const char *dir_name) {
   global_start_tempo = start_tempo_load(dir_name, global_start_tempo);
 #ifdef INCLUDE_ZEPTOCORE
   midi_receive_channel = midi_channel_load(dir_name, midi_receive_channel);
+  global_dj_filter_mode = dj_filter_load(dir_name, global_dj_filter_mode,
+                                         DJ_FILTER_MODE_DEFAULT);
 #endif
 #ifdef INCLUDE_ECTOCORE
   global_startup_wait = startup_playback_load(dir_name, global_startup_wait);
@@ -476,21 +479,33 @@ void update_fx(uint8_t fx_num) {
       if (sf->fx_active[FX_FILTER] && !filter_was_activated) {
         // turn on filter
         filter_was_activated = true;
-        // filter activated
+        // filter activated: a low-pass sweep from where the filter is now
+        // (fully open when the DJ filter is on its high-pass side)
+        int32_t filter_start =
+            global_filter_lphp ? resonantfilter_fc_max : global_filter_index;
+        if (filter_envelope_state == FILTER_ENVELOPE_FX ||
+            filter_envelope_state == FILTER_ENVELOPE_RELEASING) {
+          filter_start = EnvelopeLinearInteger_update(envelope_filter, NULL);
+        }
+        filter_envelope_state = FILTER_ENVELOPE_FX;
         EnvelopeLinearInteger_reset(
-            envelope_filter, BLOCKS_PER_SECOND,
-            EnvelopeLinearInteger_update(envelope_filter, NULL),
+            envelope_filter, BLOCKS_PER_SECOND, filter_start,
           linlin(sf->fx_param[FX_FILTER][0], 0, 255, 5, resonantfilter_fc_max),
             linlin(sf->fx_param[FX_FILTER][1], 0, 255, 0.5, 5));
       } else if (filter_was_activated) {
         // turn off filter
-        // filter deactivated
+        // filter deactivated: sweep the low-pass back to the DJ filter's
+        // cutoff (fully open when it is high-pass), then hand back. If the
+        // knob took the filter over meanwhile, it already has the filter.
         filter_was_activated = false;
-        EnvelopeLinearInteger_reset(
-            envelope_filter, BLOCKS_PER_SECOND,
-            EnvelopeLinearInteger_update(envelope_filter, NULL),
-            global_filter_index,
-            linlin(sf->fx_param[FX_FILTER][1], 0, 255, 0.5, 5));
+        if (filter_envelope_state == FILTER_ENVELOPE_FX) {
+          EnvelopeLinearInteger_reset(
+              envelope_filter, BLOCKS_PER_SECOND,
+              EnvelopeLinearInteger_update(envelope_filter, NULL),
+              global_filter_lphp ? resonantfilter_fc_max : global_filter_index,
+              linlin(sf->fx_param[FX_FILTER][1], 0, 255, 0.5, 5));
+          filter_envelope_state = FILTER_ENVELOPE_RELEASING;
+        }
       }
       break;
     // case FX_VOLUME_RAMP:

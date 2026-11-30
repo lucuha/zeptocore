@@ -78,9 +78,35 @@ inline int32_t scale16to32_fixed_dither(int16_t val) {
 }
 
 void __not_in_flash_func(update_filter_from_envelope)(int32_t val) {
+  uint8_t state = filter_envelope_state;
+  if (state == FILTER_ENVELOPE_DETACHED) {
+    return;
+  }
+  uint8_t filter_type =
+      state == FILTER_ENVELOPE_FOLLOW ? global_filter_lphp : 0;
+  for (uint8_t channel = 0; channel < 2; channel++) {
+    ResonantFilter_setFilterType(resFilter[channel], filter_type);
+    ResonantFilter_setFc(resFilter[channel], val);
+  }
+  if (filter_envelope_state == FILTER_ENVELOPE_DETACHED) {
+    // the knob took over while this ran on the other core; keep its setting
+    for (uint8_t channel = 0; channel < 2; channel++) {
+      ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
+      ResonantFilter_setFc(resFilter[channel], global_filter_index);
+    }
+  }
+}
+
+// After the Mash filter's release, give the filter back to the DJ filter.
+void __not_in_flash_func(filter_envelope_handback)(void) {
+  if (filter_envelope_state != FILTER_ENVELOPE_RELEASING ||
+      !EnvelopeLinearInteger_done(envelope_filter)) {
+    return;
+  }
+  filter_envelope_state = FILTER_ENVELOPE_DETACHED;
   for (uint8_t channel = 0; channel < 2; channel++) {
     ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
-    ResonantFilter_setFc(resFilter[channel], val);
+    ResonantFilter_setFc(resFilter[channel], global_filter_index);
   }
 }
 
@@ -203,6 +229,7 @@ static void __not_in_flash_func(zeptocore_render_audio)() {
 #endif
 
   EnvelopeLinearInteger_update(envelope_filter, update_filter_from_envelope);
+  filter_envelope_handback();
 
   float envelope_volume_val = Envelope2_update(envelope_volume);
   float envelope_pitch_val_new = Envelope2_update(envelope_pitch);

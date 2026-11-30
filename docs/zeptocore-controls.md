@@ -24,9 +24,38 @@ from A+1 to B+3. B+1 is unchanged. The remap applies with or without the
 optional visualizer firmware flag.
 
 C/D combinations, unmodified knob behavior, and Mash-mode held-effect parameter
-editing are unchanged. The standard Zeptocore build uses `DJ_FILTER=0`, so A+2
-is low-pass only; custom `DJ_FILTER=1` builds retain the existing DJ filter sweep
-on that same new combination.
+editing are unchanged.
+
+## Filter mode
+
+The filter on A+2 (also MIDI CC 19 and the arcade-box filter knob) can sweep
+in three ways. Choose one by putting a text file named `dj_filter` in the
+card's `settings` folder containing one word followed by a newline:
+
+| `settings/dj_filter` | Knob fully left | Knob center | Knob fully right |
+| --- | --- | --- | --- |
+| `lowpass` | Low-pass closed | Low-pass half open | No filter |
+| `highpass` | No filter | High-pass half way | High-pass strongest |
+| `both` | Low-pass closed | No filter | High-pass strongest |
+
+With `both`, about a quarter of the knob travel around the center is
+unfiltered, so the knob can rest at noon without colouring the sound. When the
+knob crosses between low-pass and high-pass, the filter first opens fully and
+then starts the other type gently, so there is no muffled or thin burst.
+
+The Mash-mode filter effect is always a low-pass sweep. When it ends, the
+filter returns to the knob's setting; turning the filter knob while the effect
+is held hands the filter straight back to the knob. Random retrigger filter
+dips only happen while the filter is on its low-pass side.
+
+The file is read at power-on. A root-level `dj_filter` file is also accepted;
+`settings/dj_filter` takes precedence. Words are lowercase, with optional
+trailing spaces or line endings. A missing or invalid file uses the firmware's
+built-in mode: `lowpass` for the standard build (`DJ_FILTER=0`), `both` for
+custom `DJ_FILTER=1` builds.
+
+In custom `DJ_FILTER=1` builds, the arcade-box filter knob now uses the same
+`both` curve as A+2 instead of its earlier separate curve.
 
 ## Typing a tempo
 

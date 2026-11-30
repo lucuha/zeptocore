@@ -50,21 +50,8 @@ void reference_filter(ResonantFilter* rf,
                                                 int32_t* samples,
                                                 uint16_t num_samples,
                                                 uint8_t channel) {
-  if (rf->do_setFilterType && rf->passthrough) {
-    ResonantFilter_setFilterType_(rf, rf->do_setFilterType_val);
-    rf->do_setFilterType = false;
-    if (rf->do_setFc) {
-      ResonantFilter_setFc_(rf, rf->do_setFc_val);
-    }
-    ResonantFilter_reset(rf);
-  } else if (rf->do_setFc) {
-    ResonantFilter_setFc_(rf, rf->do_setFc_val);
-    if (rf->do_setFilterType) {
-      ResonantFilter_setFilterType_(rf, rf->do_setFilterType_val);
-      rf->do_setFilterType = false;
-    }
-    ResonantFilter_reset(rf);
-  }
+  // Control-rate stepping is shared; this oracle freezes the sample loop.
+  ResonantFilter_apply_pending(rf);
   if (rf->passthrough && !rf->filter_was_on) {
     return;
   }

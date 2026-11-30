@@ -21,7 +21,9 @@ EnvelopeLinearInteger *EnvelopeLinearInteger_reset(EnvelopeLinearInteger *env,
   env->forward = stop >= start;
   // increments +1 every t until reaching stop
   env->t = 0;
-  env->inc_t = round(mSampleRate * duration_time / ((float)abs(stop - start)));
+  env->inc_t = stop == start ? 1
+                              : round(mSampleRate * duration_time /
+                                      ((float)abs(stop - start)));
   // printf("[EnvelopeLinearInteger_reset] inc_t: %d\n", env->inc_t);
   // printf("[EnvelopeLinearInteger_reset] start: %d\n", start);
   // printf("[EnvelopeLinearInteger_reset] stop: %d\n", stop);
@@ -40,10 +42,14 @@ EnvelopeLinearInteger *EnvelopeLinearInteger_create(uint32_t mSampleRate,
   return env;
 }
 
+bool EnvelopeLinearInteger_done(const EnvelopeLinearInteger *env) {
+  return (env->forward && env->curr >= env->stop) ||
+         (!env->forward && env->curr <= env->stop);
+}
+
 int32_t EnvelopeLinearInteger_update(EnvelopeLinearInteger *env,
                                      callback_int32 changed) {
-  if ((env->forward && env->curr >= env->stop) ||
-      (!env->forward && env->curr <= env->stop)) {
+  if (EnvelopeLinearInteger_done(env)) {
     return env->stop;
   }
   env->t++;

@@ -325,20 +325,42 @@ uint8_t global_filter_lphp = 0;
 #define DJ_FILTER 0
 #endif
 
-static inline void set_global_lpf_cutoff(uint32_t value, uint32_t value_max) {
-  if (value_max == 0) {
-    value_max = 1;
-  }
-  if (value > value_max) {
-    value = value_max;
-  }
+#include "dj_filter.h"
+// Built-in filter sweep; settings/dj_filter (lowpass, highpass, both)
+// overrides it at boot.
+#define DJ_FILTER_MODE_DEFAULT \
+  (DJ_FILTER ? DJ_FILTER_MODE_BOTH : DJ_FILTER_MODE_LOWPASS)
+uint8_t global_dj_filter_mode = DJ_FILTER_MODE_DEFAULT;
+// Who drives the filter from envelope_filter. The Mash FX_FILTER envelope
+// always sweeps a low-pass; after its release the audio callback hands the
+// filter back to the DJ filter's type and cutoff. Moving the filter knob takes
+// the filter over and the envelope is ignored until the Mash filter restarts.
+#define FILTER_ENVELOPE_FOLLOW 0     // envelope uses the DJ filter's type
+#define FILTER_ENVELOPE_FX 1         // Mash filter held: low-pass sweep
+#define FILTER_ENVELOPE_RELEASING 2  // Mash filter released: low-pass sweep
+#define FILTER_ENVELOPE_DETACHED 3   // envelope ignored
+volatile uint8_t filter_envelope_state = FILTER_ENVELOPE_FOLLOW;
 
-  global_filter_index = value * resonantfilter_fc_max / value_max;
-  global_filter_lphp = 0;
+static inline void set_global_filter(uint16_t fc, uint8_t lphp) {
+  global_filter_index = fc;
+  global_filter_lphp = lphp;
+  // the knob takes the filter over from the Mash envelope and retrig dips
+  filter_envelope_state = FILTER_ENVELOPE_DETACHED;
+  retrig_filter_original = 0;
+  retrig_filter_change = 0;
   for (uint8_t channel = 0; channel < 2; channel++) {
     ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
     ResonantFilter_setFc(resFilter[channel], global_filter_index);
   }
+}
+
+// The user filter control, swept according to global_dj_filter_mode.
+static inline void set_global_dj_filter(uint32_t value, uint32_t value_max) {
+  uint16_t fc;
+  uint8_t lphp;
+  dj_filter_map(global_dj_filter_mode, value, value_max,
+                resonantfilter_fc_max, &fc, &lphp);
+  set_global_filter(fc, lphp);
 }
 // pitches derived from supercollider
 /*
