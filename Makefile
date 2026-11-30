@@ -204,7 +204,7 @@ wavetable: .venv
 lib/biquad.h: .venv
 	cd lib && ../.venv/bin/python biquad.py > biquad.h
 
-lib/fuzz.h: .venv
+lib/fuzz.h: .venv lib/fuzz.py
 	cd lib && ../.venv/bin/python fuzz.py > fuzz.h
 	clang-format -i --style=google lib/fuzz.h
 

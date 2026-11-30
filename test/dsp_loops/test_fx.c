@@ -30,6 +30,8 @@ int random_integer_in_range(int lo, int hi) {
 #else
 #include "comb.h"
 #include "wavetablebass.h"
+#include "utils.h"
+#include "bitcrush.h"
 #endif
 #if !defined(REVERB_STEREO) && !defined(REVERB_MONO)
 #include "fixedpoint.h"
@@ -255,11 +257,23 @@ static void check_bass_block(void) {
   }
   WaveBass_free(old); WaveBass_free(now);
 }
+static void check_bitcrush(void) {
+  static int16_t x[1200], y[1200];
+  for (unsigned block = 0; block < 20000; ++block) {
+    uint16_t n = (uint16_t)(random_word() % 1200);
+    uint8_t rate = (uint8_t)random_word(), bits = (uint8_t)random_word();
+    for (unsigned i = 0; i < n; ++i) x[i] = y[i] = (int16_t)random_word();
+    reference_bitcrush(x, n, rate, bits);
+    Bitcrush_process(y, n, rate, bits);
+    assert(memcmp(x, y, n * sizeof *x) == 0);
+  }
+}
 int main(void) {
   check_multiply();
+  check_bitcrush();
   check_comb();
   check_bass_scale();
   check_bass_block();
-  puts("FX equivalence: multiply, 6000 comb blocks, bass scale/blocks passed");
+  puts("FX equivalence: multiply, bitcrush, 6000 comb blocks, bass scale/blocks passed");
 }
 #endif
