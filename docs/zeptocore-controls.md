@@ -28,6 +28,23 @@ editing are unchanged. The standard Zeptocore build uses `DJ_FILTER=0`, so A+2
 is low-pass only; custom `DJ_FILTER=1` builds retain the existing DJ filter sweep
 on that same new combination.
 
+## Typing a tempo
+
+Hold **A**, then also hold **B**, and type the tempo on the pads:
+
+| Pad | Meaning |
+| --- | --- |
+| 1–9 | Digits 1–9 |
+| 10 | Digit 0 |
+| 16 | Clear the digits typed so far |
+
+The third digit sets the tempo immediately (for example 1, 2, 8 → 128 BPM).
+To set a two-digit tempo, type it and release A or B (for example 9, 5 → 95
+BPM). The LEDs show the digits as you type. Values outside 30–300 BPM are
+discarded, and the current tempo is shown instead. This replaces the former
+A+B+pad tempo presets (60–210 BPM in steps of 10). As before, pressing B while
+holding A also taps tempo and selects jump mode.
+
 ## MIDI and feedback
 
 The outgoing MIDI CC moves with the function. CC numbers, incoming CC behavior,

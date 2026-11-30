@@ -172,5 +172,6 @@ bool usb_midi_present = false;
 #include "bank_transition_impl.h"
 //
 #ifdef INCLUDE_ZEPTOCORE
+#include "tempo_entry.h"
 #include "button_handler.h"
 #endif
