@@ -15,7 +15,9 @@ void __not_in_flash_func(Bitcrush_process)(int16_t *values, uint16_t num_values,
     if (take) {
       // reduce bit rate
       // TODO: make this a parameter
-      values[i] = (values[i] >> bitrate) << bitrate;
+      // Same as (values[i] >> bitrate) << bitrate, without shifting a
+      // negative value left.
+      values[i] = (int16_t)(values[i] & ~((1 << bitrate) - 1));
     } else {
       values[i] = values[i - 1];
     }
