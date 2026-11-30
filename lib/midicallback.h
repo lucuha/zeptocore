@@ -152,34 +152,7 @@ void midi_control_change (uint8_t channel, uint8_t control, uint8_t value) {
       break;
   case cc_djfilter: // Filter
 #ifdef INCLUDE_ZEPTOCORE
-#if DJ_FILTER
-      for (uint8_t channel = 0; channel < 2; channel++) {
-        int filter_spacing = 16;
-        for (uint8_t channel = 0; channel < 2; channel++) {
-          if (new_adcvalue < 128 - filter_spacing) {
-            global_filter_index =
-              new_adcvalue * (resonantfilter_fc_max) / (128 - filter_spacing);
-            global_filter_lphp = 0;
-          ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
-            ResonantFilter_setFc(resFilter[channel], global_filter_index);
-          } else if (value >= 64 + filter_spacing) {
-            global_filter_index = (new_adcvalue - (128 + filter_spacing)) *
-                      (resonantfilter_fc_max) /
-                      (128 - filter_spacing);
-            global_filter_lphp = 1;
-          ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
-            ResonantFilter_setFc(resFilter[channel], global_filter_index);
-          } else {
-            global_filter_index = resonantfilter_fc_max;
-            global_filter_lphp = 0;
-          ResonantFilter_setFilterType(resFilter[channel], global_filter_lphp);
-            ResonantFilter_setFc(resFilter[channel], resonantfilter_fc_max);
-          }
-        }
-      }
-#else
-      set_global_lpf_cutoff(new_adcvalue, 255);
-#endif
+      set_global_dj_filter(value, 127);
 #else
       for (uint8_t channel = 0; channel < 2; channel++) {
         int filter_spacing = 16;

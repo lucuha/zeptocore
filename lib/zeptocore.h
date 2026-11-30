@@ -673,41 +673,7 @@ void __not_in_flash_func(input_handling)()
           // send out midi cc
           MidiOut_cc(midiout[0], cc_djfilter, adc * 127 / 4096);
 #endif
-#if DJ_FILTER
-          for (uint8_t channel = 0; channel < 2; channel++)
-          {
-            const uint16_t filter_zero_spacing = 500;
-            if (adc < 2048 - filter_zero_spacing)
-            {
-              global_filter_index =
-                  adc * (resonantfilter_fc_max) / (2048 - filter_zero_spacing);
-              global_filter_lphp = 0;
-              ResonantFilter_setFilterType(resFilter[channel],
-                                           global_filter_lphp);
-              ResonantFilter_setFc(resFilter[channel], global_filter_index);
-            }
-            else if (adc > 2048 + filter_zero_spacing)
-            {
-              global_filter_index = (adc - (2048 + filter_zero_spacing)) *
-                                    (resonantfilter_fc_max) /
-                                    (2048 - filter_zero_spacing);
-              global_filter_lphp = 1;
-              ResonantFilter_setFilterType(resFilter[channel],
-                                           global_filter_lphp);
-              ResonantFilter_setFc(resFilter[channel], global_filter_index);
-            }
-            else
-            {
-              global_filter_index = resonantfilter_fc_max;
-              global_filter_lphp = 0;
-              ResonantFilter_setFilterType(resFilter[channel],
-                                           global_filter_lphp);
-              ResonantFilter_setFc(resFilter[channel], resonantfilter_fc_max);
-            }
-          }
-#else
-          set_global_lpf_cutoff(adc, 4095);
-#endif
+          set_global_dj_filter(adc, 4095);
           clear_debouncers();
           DebounceUint8_set(debouncer_uint8[DEBOUNCE_UINT8_LED_SPIRAL1],
                             adc * 255 / 4096, 200);
@@ -1001,50 +967,7 @@ void __not_in_flash_func(input_handling)()
           }
           else if (i == 3)
           {
-#if DJ_FILTER
-            // <dj_style_filter>
-            for (uint8_t channel = 0; channel < 2; channel++)
-            {
-              if (adcValue < 128)
-              {
-                if (adcValue < 5)
-                {
-                  global_filter_index = resonantfilter_fc_max;
-                }
-                else
-                {
-                  global_filter_index =
-                      (128 - adcValue) * (resonantfilter_fc_max) / 128;
-                }
-                global_filter_lphp = 0;
-                ResonantFilter_setFilterType(resFilter[channel],
-                                             global_filter_lphp);
-                ResonantFilter_setFc(resFilter[channel], global_filter_index);
-              }
-              else if (adcValue >= 128)
-              {
-                global_filter_index =
-                    (128 - (adcValue - 128)) * resonantfilter_fc_max / 128;
-                global_filter_lphp = 1;
-                ResonantFilter_setFilterType(resFilter[channel],
-                                             global_filter_lphp);
-                ResonantFilter_setFc(resFilter[channel], global_filter_index);
-              }
-              else
-              {
-                global_filter_index = resonantfilter_fc_max;
-                global_filter_lphp = 0;
-                ResonantFilter_setFilterType(resFilter[channel],
-                                             global_filter_lphp);
-                ResonantFilter_setFc(resFilter[channel], resonantfilter_fc_max);
-              }
-            }
-            // </dj_style_filter>
-#else
-            // <lpf_filter>
-            set_global_lpf_cutoff(adcValue, 255);
-            // </lpf_filter>
-#endif
+            set_global_dj_filter(adcValue, 255);
             clear_debouncers();
             DebounceUint8_set(debouncer_uint8[DEBOUNCE_UINT8_LED_SPIRAL1],
                               adcValue, 200);

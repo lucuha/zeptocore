@@ -297,7 +297,8 @@ bool __not_in_flash_func(timer_step)() {
             retrig_pitch_change = 0;
           }
           retrig_filter_change = 0;
-          if (random_integer_in_range(1, 100) < 35) {
+          // the ramp dips a low-pass; skip it while the DJ filter is high-pass
+          if (global_filter_lphp == 0 && random_integer_in_range(1, 100) < 35) {
             // create filter ramp
             if (retrig_filter_original == 0) {
               retrig_filter_original = global_filter_index;

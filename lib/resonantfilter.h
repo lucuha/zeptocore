@@ -85,8 +85,12 @@ void ResonantFilter_setFilterType_(ResonantFilter* rf, uint8_t filter_type) {
 }
 
 void ResonantFilter_setFilterType(ResonantFilter* rf, uint8_t filter_type) {
-  if (rf->filter_type == filter_type ||
-      (rf->do_setFilterType && rf->do_setFilterType_val == filter_type)) {
+  if (rf->filter_type == filter_type) {
+    // cancel a pending switch away from the current type
+    rf->do_setFilterType = false;
+    return;
+  }
+  if (rf->do_setFilterType && rf->do_setFilterType_val == filter_type) {
     return;
   }
   rf->do_setFilterType = true;
@@ -191,25 +195,50 @@ static inline __attribute__((always_inline)) void ResonantFilter_process_block(
   rf->y2_f = y2;
 }
 
+// Applies pending setFc/setFilterType requests, one step per audio block.
+void __not_in_flash_func(ResonantFilter_apply_pending)(ResonantFilter* rf) {
+  // Switch type only at the open end of the current type, one step per block:
+  // a low-pass opens to passthrough (fc max), a high-pass thins to fc 0. The
+  // new type then starts from its own open end (low-pass passthrough, or
+  // high-pass fc 0) and steps toward the requested fc on later blocks.
+  if (rf->do_setFilterType) {
+    if (rf->filter_type != 0 && !rf->passthrough && rf->fc > 0) {
+      rf->fc--;
+      ResonantFilter_reset(rf);
+    } else if (rf->filter_type == 0 && !rf->passthrough) {
+      if (rf->fc < resonantfilter_fc_max) {
+        rf->fc++;
+      }
+      if (rf->fc >= resonantfilter_fc_max) {
+        rf->fc = resonantfilter_fc_max;
+        rf->passthrough = true;
+      }
+      ResonantFilter_reset(rf);
+    } else {
+      ResonantFilter_setFilterType_(rf, rf->do_setFilterType_val);
+      rf->do_setFilterType = false;
+      // the old type's history would kick the new one's first samples
+      rf->x1_f = rf->x2_f = rf->y1_f = rf->y2_f = 0;
+      if (rf->filter_type != 0) {
+        rf->fc = 0;
+        rf->passthrough = false;
+      } else {
+        rf->fc = resonantfilter_fc_max;
+        rf->passthrough = true;
+      }
+      ResonantFilter_reset(rf);
+    }
+  } else if (rf->do_setFc) {
+    ResonantFilter_setFc_(rf, rf->do_setFc_val);
+    ResonantFilter_reset(rf);
+  }
+}
+
 void __not_in_flash_func(ResonantFilter_update)(ResonantFilter* rf,
                                                 int32_t* samples,
                                                 uint16_t num_samples,
                                                 uint8_t channel) {
-  if (rf->do_setFilterType && rf->passthrough) {
-    ResonantFilter_setFilterType_(rf, rf->do_setFilterType_val);
-    rf->do_setFilterType = false;
-    if (rf->do_setFc) {
-      ResonantFilter_setFc_(rf, rf->do_setFc_val);
-    }
-    ResonantFilter_reset(rf);
-  } else if (rf->do_setFc) {
-    ResonantFilter_setFc_(rf, rf->do_setFc_val);
-    if (rf->do_setFilterType) {
-      ResonantFilter_setFilterType_(rf, rf->do_setFilterType_val);
-      rf->do_setFilterType = false;
-    }
-    ResonantFilter_reset(rf);
-  }
+  ResonantFilter_apply_pending(rf);
   if (rf->passthrough && !rf->filter_was_on) {
     return;
   }
