@@ -281,6 +281,9 @@ void button_key_on_single(uint8_t key) {
 
 TempoEntry tempo_entry;
 uint16_t tempo_entry_bpm = 0;
+// Pad mode before A+B selected jump mode; restored once a digit is typed.
+uint8_t tempo_entry_mode_before = MODE_JUMP;
+bool tempo_entry_mode_saved = false;
 
 // Show typed digits, apply a committed tempo, or show the unchanged tempo.
 void tempo_entry_apply(TempoEntryResult result) {
@@ -319,8 +322,15 @@ void button_key_on_double(uint8_t key1, uint8_t key2) {
     if (key_a_on < key_b_on) {
       // A, then B, held: type the tempo on the pads (see tempo_entry.h).
       if (key2 > 3) {
-        tempo_entry_apply(
-            tempo_entry_press(&tempo_entry, key2 - 4, &tempo_entry_bpm));
+        TempoEntryResult result =
+            tempo_entry_press(&tempo_entry, key2 - 4, &tempo_entry_bpm);
+        if (result != TEMPO_ENTRY_IGNORED && tempo_entry_mode_saved) {
+          // Typing a tempo is not a request for jump mode: undo the mode
+          // switch made when B was pressed while holding A.
+          mode_buttons16 = tempo_entry_mode_before;
+          tempo_entry_mode_saved = false;
+        }
+        tempo_entry_apply(result);
       }
       return;
     }
@@ -354,6 +364,8 @@ void button_key_on_double(uint8_t key1, uint8_t key2) {
   if (key1 == KEY_A) {
     if (key2 == KEY_B) {
       // S+A
+      tempo_entry_mode_before = mode_buttons16;
+      tempo_entry_mode_saved = true;
       mode_buttons16 = MODE_JUMP;
       uint16_t val = TapTempo_tap(taptempo);
       if (val > 0) {
@@ -805,6 +817,7 @@ bool button_handler(ButtonMatrix *bm) {
     if (bm->off[i] == KEY_A || bm->off[i] == KEY_B) {
       // Releasing either modifier finishes a short tempo entry.
       tempo_entry_apply(tempo_entry_release(&tempo_entry, &tempo_entry_bpm));
+      tempo_entry_mode_saved = false;
     }
     if (bm->off[i] == KEY_A || bm->off[i] == KEY_D) {
       cued_sound_selector = false;

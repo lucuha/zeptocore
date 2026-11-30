@@ -42,8 +42,9 @@ The third digit sets the tempo immediately (for example 1, 2, 8 → 128 BPM).
 To set a two-digit tempo, type it and release A or B (for example 9, 5 → 95
 BPM). The LEDs show the digits as you type. Values outside 30–300 BPM are
 discarded, and the current tempo is shown instead. This replaces the former
-A+B+pad tempo presets (60–210 BPM in steps of 10). As before, pressing B while
-holding A also taps tempo and selects jump mode.
+A+B+pad tempo presets (60–210 BPM in steps of 10). Pressing B while holding A
+still taps tempo and selects jump mode, but typing a digit restores the pad
+mode that was active before, so entering a tempo does not leave FX or bass mode.
 
 ## MIDI and feedback
 
