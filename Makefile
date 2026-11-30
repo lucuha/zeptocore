@@ -204,9 +204,9 @@ wavetable: .venv
 lib/biquad.h: .venv
 	cd lib && ../.venv/bin/python biquad.py > biquad.h
 
-lib/fuzz.h: .venv
+lib/fuzz.h: .venv lib/fuzz.py
 	cd lib && ../.venv/bin/python fuzz.py > fuzz.h
-	clang-format -i --style=google lib/fuzz.h
+	if command -v clang-format >/dev/null 2>&1; then clang-format -i --style=google lib/fuzz.h; fi
 
 lib/transfer_doublesine.h: .venv
 	cd lib && ../.venv/bin/python transfer_doublesine.py > transfer_doublesine.h

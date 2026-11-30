@@ -99,6 +99,19 @@ static void reference_comb_filter(Comb *self, int32_t *samples,
   }
 }
 
+static void reference_bitcrush(int16_t *values, uint16_t num_values,
+                               uint8_t sample_rate, uint8_t bitrate) {
+  sample_rate = linlin(sample_rate, 0, 255, 1, 8);
+  bitrate = linlin(bitrate, 0, 255, 0, 12);
+  for (int i = 0; i < num_values; i++) {
+    if (i % sample_rate == 0) {
+      values[i] = (values[i] >> bitrate) << bitrate;
+    } else {
+      values[i] = values[i - 1];
+    }
+  }
+}
+
 // The original WaveBass_next output scaling, (val << 4) * volume / 3, with
 // the shift written as a multiply so the sanitizer accepts negative values.
 static int32_t reference_bass_scale(int64_t val, uint16_t volume) {

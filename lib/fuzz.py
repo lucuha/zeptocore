@@ -36,7 +36,7 @@ for sample in samples:
     print(f"\t{int(sample)},")
 print("};")
 print(
-    """void Fuzz_process(int16_t *values, uint16_t num_values, uint8_t pre_amp,
+    """void __not_in_flash_func(Fuzz_process)(int16_t *values, uint16_t num_values, uint8_t pre_amp,
                   uint8_t post_amp) {
   for (uint16_t i = 0; i < num_values; i++) {
     values[i] = util_clamp((values[i] * linlin(pre_amp, 0, 255, 16, 256)) / 16, -32767, 32767);
