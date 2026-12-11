@@ -17,6 +17,13 @@ static inline void audio_resample_linear(int16_t *out, const int16_t *source,
                                          uint32_t arr_size, uint32_t out_size,
                                          uint32_t stride) {
   uint32_t step = arr_size * 512u / out_size;
+  // At exact integer rates the interpolation weight is always zero.
+  // Skip the second load and both multiplies, including common 1x and 2x.
+  if ((step & 511u) == 0) {
+    uint32_t advance = (step >> 9) * stride;
+    for (uint32_t i = 0; i < out_size; ++i) out[i] = source[i * advance];
+    return;
+  }
   for (uint32_t i = 0; i < out_size; ++i) {
     uint32_t position = i * step;
     uint32_t index = position / 512u, frac = position % 512u;

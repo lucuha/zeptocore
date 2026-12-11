@@ -18,6 +18,8 @@ volatile uint32_t zeptocore_starvation_witness;
 #endif
 
 #include <stdio.h>
+#include <string.h>
+#include "audio_gap.h"
 
 #include "audio_i2s.pio.h"
 #include "hardware/clocks.h"
@@ -70,6 +72,14 @@ audio_buffer_format_t pio_i2s_consumer_buffer_format = {
 
 static audio_buffer_pool_t *audio_i2s_consumer;
 static audio_buffer_t silence_buffer;
+static audio_gap_t audio_gap;
+// On non-Ectocore builds the renderer can route SYNC to the left lane.
+// Never infer the contents of a queued buffer from a live mode toggle.
+#ifdef INCLUDE_ECTOCORE
+#define AUDIO_GAP_PRESERVE_LEFT false
+#else
+#define AUDIO_GAP_PRESERVE_LEFT true
+#endif
 
 static void __isr __time_critical_func(audio_i2s_dma_irq_handler)();
 
@@ -194,9 +204,15 @@ const audio_format_t *audio_i2s_setup(
   audio_i2s_program_init(audio_pio, sm, loaded_offset, config->data_pin,
                          config->clock_pin_base, res_bits);
 
-  silence_buffer.buffer =
-      pico_buffer_alloc(PICO_AUDIO_I2S_BUFFER_SAMPLE_LENGTH * 4);
-  silence_buffer.sample_count = PICO_AUDIO_I2S_BUFFER_SAMPLE_LENGTH;
+  // Retry at the normal consumer cadence instead of inserting 576 frames.
+  // S32 stereo needs two 32-bit DMA words per frame, not one.
+  silence_buffer.sample_count = PICO_AUDIO_I2S_SILENCE_BUFFER_SAMPLE_LENGTH;
+  const uint silence_bytes = silence_buffer.sample_count * (res_bits / 8u) * 2u;
+  silence_buffer.buffer = pico_buffer_alloc(silence_bytes);
+  if (!silence_buffer.buffer || !silence_buffer.buffer->bytes)
+    panic("No I2S fallback buffer");
+  memset(silence_buffer.buffer->bytes, 0, silence_bytes);
+  audio_gap = (audio_gap_t){0};
   silence_buffer.format = &pio_i2s_consumer_buffer_format;
 
   __mem_fence_release();
@@ -643,8 +659,12 @@ static inline void audio_start_dma_transfer() {
     DEBUG_PINS_XOR(audio_timing, 2);
     DEBUG_PINS_XOR(audio_timing, 1);
     // DEBUG_PINS_XOR(audio_timing, 2);
-    //  just play some silence
     ab = &silence_buffer;
+  }
+  if (ab->format->format->pcm_format == AUDIO_PCM_FORMAT_S16 &&
+      ab->format->format->channel_count == AUDIO_CHANNEL_STEREO) {
+    audio_gap_s16(&audio_gap, (int16_t *)ab->buffer->bytes, ab->sample_count,
+                  shared_state.playing_buffer == NULL, AUDIO_GAP_PRESERVE_LEFT);
   }
   ZD_CALL(zd_dma_start(shared_state.playing_buffer == NULL, ab->sample_count));
   assert(ab->sample_count);

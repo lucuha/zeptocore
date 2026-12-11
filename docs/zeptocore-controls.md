@@ -65,7 +65,12 @@ Hold **A**, then also hold **B**, and type the tempo on the pads:
 | --- | --- |
 | 1–9 | Digits 1–9 |
 | 10 | Digit 0 |
+| 15 | Delete the last digit before committing |
 | 16 | Clear the digits typed so far |
+
+For example, if you start with 1, 3 but want 128, press pad 15, then 2, 8.
+Deleting the only digit shows the existing tempo. Pad 15 does not undo an
+already committed tempo.
 
 A tempo is always three digits, and it is set the moment the third digit is
 pressed (for example 1, 2, 8 → 128 BPM). Start tempos below 100 with 0 (for
@@ -75,6 +80,9 @@ discarded, and the current tempo is shown instead. This replaces the former
 A+B+pad tempo presets (60–210 BPM in steps of 10). Pressing B while holding A
 still taps tempo and selects jump mode, but typing a digit restores the pad
 mode that was active before, so entering a tempo does not leave FX or bass mode.
+
+For tap tempo, hold **A** and tap **B** at least three times. The first tap
+starts timing; a pause longer than one second starts a fresh series.
 
 ## MIDI and feedback
 

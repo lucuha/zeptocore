@@ -1,6 +1,7 @@
 // Copyright 2023-2025 Zack Scholl, GPLv3.0
 
 #include "globals.h"
+#include "button_history.h"
 
 // keys
 #define KEY_A 0
@@ -357,7 +358,8 @@ void button_key_on_double(uint8_t key1, uint8_t key2) {
   }
   if (key1 == KEY_B && key2 == KEY_A && random_sequence_length > 0) {
     // generate new sequence
-    random_sequence_arr[random_integer_in_range(0, random_sequence_length)] =
+    // The RNG's upper bound is inclusive. Only replace an active step.
+    random_sequence_arr[random_integer_in_range(0, random_sequence_length - 1)] =
         random_integer_in_range(0, 64);
     return;
   }
@@ -541,9 +543,11 @@ bool button_handler(ButtonMatrix *bm) {
   if (key_timer == led_text_time && key_pressed_num > 0) {
     if (key_pressed_num > 2) {
       if (key_pressed[0] == 1 && key_pressed[1] == 0) {
-        random_sequence_length = key_pressed_num - 2;
-        for (uint16_t i = 2; i < key_pressed_num; i++) {
-          random_sequence_arr[i - 2] = key_pressed[i] - 4;
+        uint8_t length = button_sequence_copy(
+            random_sequence_arr, sizeof random_sequence_arr, key_pressed + 2,
+            key_pressed_num - 2);
+        if (length) {
+          random_sequence_length = length;
         }
       }
     }
@@ -902,10 +906,8 @@ bool button_handler(ButtonMatrix *bm) {
 #endif
 
     // keep track of combos
-    key_pressed[key_pressed_num] = bm->on[i];
-    if (key_pressed_num < 100) {
-      key_pressed_num++;
-    }
+    button_history_append(key_pressed, sizeof key_pressed, &key_pressed_num,
+                          bm->on[i]);
     key_timer = 0;
 
     // keep track of all

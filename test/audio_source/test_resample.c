@@ -19,7 +19,7 @@ int main(void) {
     unsigned capacity = (frames * 4 + 4) * 2;
     for (unsigned channels = 1; channels <= 2; ++channels) {
       assert(audio_source_frame_limit(UINT32_MAX, capacity, channels) == capacity/channels-1);
-      for (unsigned requested = 11; requested <= capacity + 10; requested += 7) {
+      for (unsigned requested = 11; requested <= capacity + 10; ++requested) {
         unsigned n = audio_source_frame_limit(requested, capacity, channels);
         assert((n+1)*channels <= capacity);
         int16_t *source = malloc((n+1)*channels*sizeof *source);
