@@ -5,67 +5,66 @@
 #define TAPTEMPO_SIZE 10
 #define TAPTEMPO_MS_LIMIT 1000
 
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
 #ifdef LINUX_SYSTEM
 #include <sys/time.h>
 #endif
 
 typedef struct TapTempo {
-  uint32_t last;
+  uint64_t last_us;
   uint16_t taps[TAPTEMPO_SIZE];
   uint8_t index;
-#ifdef LINUX_SYSTEM
-  struct timeval last_time;
-#endif
+  bool has_last;
 } TapTempo;
 
-TapTempo *TapTempo_malloc() {
-  TapTempo *self = (TapTempo *)malloc(sizeof(TapTempo));
-  self->last = 0;
-  self->index = 0;
-  for (int i = 0; i < 4; i++) {
-    self->taps[i] = 0;
-  }
-#ifdef LINUX_SYSTEM
-  gettimeofday(&self->last_time, NULL);
-#else
-  self->last = time_us_32();
-#endif
-  return self;
-}
-
-void TapTempo_free(TapTempo *self) { free(self); }
-
 void TapTempo_reset(TapTempo *self) {
+  if (!self) {
+    return;
+  }
+  self->last_us = 0;
+  self->has_last = false;
   self->index = 0;
   for (int i = 0; i < TAPTEMPO_SIZE; i++) {
     self->taps[i] = 0;
   }
 }
 
-// TapTempo_tap returns the current tempo in bpm
-// calculated from a weighted average of the last taps
+TapTempo *TapTempo_malloc(void) {
+  TapTempo *self = (TapTempo *)malloc(sizeof(TapTempo));
+  TapTempo_reset(self);
+  return self;
+}
+
+void TapTempo_free(TapTempo *self) { free(self); }
+
+// Three taps give the first two intervals. Never count the time since
+// allocation/reset as a beat or narrow an idle interval before testing it.
 uint16_t TapTempo_tap(TapTempo *self) {
-  // change the time calculation based on whether its linux or arduino
-  uint16_t milliseconds;
-#ifdef LINUX_SYSTEM
-  struct timeval current_time;
-  gettimeofday(&current_time, NULL);
-  milliseconds = ((current_time.tv_sec - self->last_time.tv_sec) * 1000000L +
-                  (current_time.tv_usec - self->last_time.tv_usec)) /
-                 1000;
-  self->last_time = current_time;
-#else
-  uint32_t current_time = time_us_32();
-  milliseconds = (current_time - self->last) / 1000;
-  self->last = current_time;
-//   printf("[taptempo] milliseconds %d\n", milliseconds);
-#endif
-  if (milliseconds > TAPTEMPO_MS_LIMIT) {
-    for (int i = 0; i < TAPTEMPO_SIZE; i++) {
-      self->taps[i] = 0;
-    }
+  if (!self) {
     return 0;
   }
+#ifdef LINUX_SYSTEM
+  struct timeval now;
+  gettimeofday(&now, NULL);
+  const uint64_t now_us = (uint64_t)now.tv_sec * 1000000u + now.tv_usec;
+#else
+  const uint64_t now_us = time_us_64();
+#endif
+  const uint64_t elapsed_us = now_us - self->last_us;
+  if (!self->has_last || elapsed_us >= (TAPTEMPO_MS_LIMIT + 1u) * 1000u) {
+    TapTempo_reset(self);
+    self->last_us = now_us;
+    self->has_last = true;
+    return 0;
+  }
+  if (elapsed_us < 1000u) {
+    return 0;
+  }
+  self->last_us = now_us;
+  uint16_t milliseconds = (uint32_t)elapsed_us / 1000u;
   self->taps[self->index] = milliseconds;
   self->index = (self->index + 1) % TAPTEMPO_SIZE;
   uint32_t sum = 0;
@@ -76,7 +75,7 @@ uint16_t TapTempo_tap(TapTempo *self) {
       sum += self->taps[i];
     }
   }
-  // need at least two taps
+  // Need at least two measured intervals.
   if (count < 2) {
     return 0;
   }

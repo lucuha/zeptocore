@@ -719,13 +719,21 @@ static void __not_in_flash_func(zeptocore_render_audio)() {
     FRESULT read_result=zd_f_read(&fil_current,values,values_to_read,&fil_bytes_read,ZD_READ);
     if(read_result!=FR_OK) {
       audio_media_io_failed(read_result);
-      memset(values,0,values_to_read);fil_bytes_read=0;
+      fil_bytes_read=0;
+    }
+    // FR_OK can also mean EOF. Never feed a partial frame or a previous
+    // render's scratch data to reverse, source effects or interpolation.
+    if (fil_bytes_read < values_to_read) {
+      unsigned frame_bytes = values_to_read - values_to_read_minus_peek;
+      fil_bytes_read -= fil_bytes_read % frame_bytes;
+      memset((uint8_t *)values + fil_bytes_read, 0, values_to_read - fil_bytes_read);
     }
     if(head==0 && read_result==FR_OK && fil_bytes_read)
       ZD_CALL(buffer->user_data=zd_switch_render_tag());
     t1 = time_us_32();
     sd_card_total_time += (t1 - t0);
-    last_seeked = phases[head] + fil_bytes_read;
+    last_seeked = fil_bytes_read == values_to_read
+                      ? phases[head] + fil_bytes_read : UINT32_MAX;
 
     if (!phase_forward) {
       // reverse audio

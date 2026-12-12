@@ -4,7 +4,8 @@
 // Pads 1-9 enter digits 1-9 and pad 10 enters 0. A tempo is always three
 // digits (tempos below 100 start with 0, e.g. "095") and is set the moment
 // the third digit is pressed. Releasing A or B before then discards the
-// entry, as does pad 16. Values outside 30-300 BPM are discarded.
+// entry, as does pad 16. Pad 15 deletes just the most recent digit.
+// Values outside 30-300 BPM are discarded.
 #ifndef LIB_TEMPO_ENTRY_H
 #define LIB_TEMPO_ENTRY_H 1
 #include <stdbool.h>
@@ -14,6 +15,7 @@
 #define TEMPO_ENTRY_MAX 300
 #define TEMPO_ENTRY_DIGITS 3
 #define TEMPO_ENTRY_PAD_ZERO 9    // pad 10 (0-based index 9)
+#define TEMPO_ENTRY_PAD_BACK 14   // pad 15
 #define TEMPO_ENTRY_PAD_CLEAR 15  // pad 16
 
 typedef struct TempoEntry {
@@ -53,6 +55,14 @@ static inline TempoEntryResult tempo_entry_press(TempoEntry *entry,
   if (pad == TEMPO_ENTRY_PAD_CLEAR) {
     tempo_entry_reset(entry);
     return TEMPO_ENTRY_CLEARED;
+  }
+  if (pad == TEMPO_ENTRY_PAD_BACK) {
+    if (entry->digits == 0) {
+      return TEMPO_ENTRY_IGNORED;
+    }
+    entry->value /= 10;
+    entry->text[--entry->digits] = '\0';
+    return entry->digits ? TEMPO_ENTRY_TYPED : TEMPO_ENTRY_CLEARED;
   }
   if (pad > TEMPO_ENTRY_PAD_ZERO) {
     return TEMPO_ENTRY_IGNORED;
