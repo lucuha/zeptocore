@@ -533,7 +533,7 @@ static void __not_in_flash_func(zeptocore_render_audio)() {
         if (phase_forward && (phases[0] > splice_stop)) {
           phase_change = true;
           phase_new = splice_start;
-        } else if (!phase_forward && (phases[0] < splice_stop)) {
+        } else if (!phase_forward && (phases[0] < splice_start)) {
           phase_change = true;
           phase_new = splice_stop;
         }
@@ -736,12 +736,8 @@ static void __not_in_flash_func(zeptocore_render_audio)() {
                       ? phases[head] + fil_bytes_read : UINT32_MAX;
 
     if (!phase_forward) {
-      // reverse audio
-      for (int i = 0; i < values_len / 2; i++) {
-        int16_t temp = values[i];
-        values[i] = values[values_len - i - 1];
-        values[values_len - i - 1] = temp;
-      }
+      audio_reverse_frames(values, samples_to_read + 1,
+                           values_len - values_len_minus_peek);
     }
 
     process_source_fx(values, values_len);
