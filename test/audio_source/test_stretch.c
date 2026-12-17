@@ -291,7 +291,39 @@ static void interpolation(void) {
   }
 }
 
+static void normal_splice_loop(unsigned channels, unsigned rate, bool forward) {
+  setup(65536, channels, rate, PLAY_SPLICE_LOOP, forward);
+  set_realtime_stretch_q8(256);
+  realtime_stretch_update_state();
+  assert(!realtime_stretch_is_active());
+  uint32_t samples_to_read = SAMPLES_PER_BUFFER * rate;
+  int32_t step = samples_to_read * channels * 2;
+  starts[0] = 4 * step;
+  stops[0] = 11 * step + 2 * channels;
+  phases[0] = forward ? starts[0] : stops[0];
+  bool do_fade_out = false;
+  unsigned wraps = 0;
+  for (unsigned block = 0; block <= 64; ++block) {
+#include "source_bounds.h"
+    if (phase_change) {
+      ++wraps;
+      assert(phase_new == (forward ? starts[0] : stops[0]));
+      consume_phase();
+    }
+    assert(!do_fade_out && !mute_because_of_playback_type);
+    phases[0] += forward ? step : -step;
+  }
+  fprintf(stderr, "frames=%d channels=%u rate=%u forward=%d wraps=%u\n",
+          SAMPLES_PER_BUFFER, channels, rate, forward, wraps);
+  assert(wraps == 8);
+}
+
 int main(void) {
+  for (unsigned channels = 1; channels <= 2; ++channels)
+    for (unsigned rate = 1; rate <= 2; ++rate) {
+      normal_splice_loop(channels, rate, true);
+      normal_splice_loop(channels, rate, false);
+    }
   interpolation();
   controls();
   progression();

@@ -37,6 +37,12 @@ int main(void) {
           assert(!memcmp(old,actual,frames*sizeof *old)); ++cases;
         }
         assert(!memcmp(copy,source,(n+1)*channels*sizeof *source));
+        audio_reverse_frames(source, n+1, channels);
+        for (unsigned i=0; i<=n; ++i)
+          for (unsigned c=0; c<channels; ++c)
+            assert(source[i*channels+c] == copy[(n-i)*channels+c]);
+        audio_reverse_frames(source, n+1, channels);
+        assert(!memcmp(copy,source,(n+1)*channels*sizeof *source));
         free(source);free(copy);free(channel);
       }
     }
